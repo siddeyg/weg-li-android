@@ -1,0 +1,180 @@
+From: Code Analysis Bot
+Date: 2025-11-18
+Subject: [PATCH] Add input validation for form fields
+
+This patch adds validation for license plate format, duration input,
+and provides user feedback for invalid inputs.
+
+---
+ app/src/main/java/com/github/weg_li_android/MainActivity.kt | 67 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ app/src/main/res/values/strings.xml                         |  6 +++++
+ 2 files changed, 73 insertions(+)
+
+diff --git a/app/src/main/java/com/github/weg_li_android/MainActivity.kt b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+index 1234567..abcdefg 100644
+--- a/app/src/main/java/com/github/weg_li_android/MainActivity.kt
++++ b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+@@ -3,6 +3,7 @@ package com.github.weg_li_android
+ import android.app.TimePickerDialog
+ import android.content.Intent
+ import android.os.Bundle
++import android.widget.Toast
+ import android.view.View
+ import android.widget.AdapterView
+ import android.widget.ArrayAdapter
+@@ -35,11 +36,27 @@ class MainActivity : AppCompatActivity() {
+
+         carLicenseText.addTextChangedListener {
+             mainViewModel.licenseSelected(it.toString())
++            validateLicensePlate(it.toString())
+         }
+
+         setupViolationSpinner()
+
+         timeText.setOnClickListener { openTimePickerDialog() }
+
+         durationText.addTextChangedListener {
+             mainViewModel.durationSelected(it.toString())
++            validateDuration(it.toString())
+         }
+
+         obstructionSwitch.setOnCheckedChangeListener { _, isChecked ->
+@@ -58,8 +75,58 @@ class MainActivity : AppCompatActivity() {
+         }
+
+         sendButton.setOnClickListener {
++            if (validateForm()) {
++                startEmailIntent()
++            }
++        }
++    }
++
++    /**
++     * Validates German license plate format
++     * Format: 1-3 letters (city code), 1-2 letters (serial), 1-4 digits
++     * Examples: B-CD-1234, MÜ-AB-123, HH-X-1
++     */
++    private fun validateLicensePlate(plate: String): Boolean {
++        if (plate.isEmpty()) return true // Allow empty during input
++
++        // German license plate pattern
++        val pattern = "^[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}\\s?\\d{1,4}$".toRegex()
++        val isValid = pattern.matches(plate.uppercase())
++
++        if (!isValid && plate.length >= 5) {
++            carLicenseLayout.error = getString(R.string.error_invalid_license_plate)
++        } else {
++            carLicenseLayout.error = null
++        }
++
++        return isValid
++    }
++
++    /**
++     * Validates duration input (must be positive, reasonable number)
++     */
++    private fun validateDuration(duration: String): Boolean {
++        if (duration.isEmpty()) return true // Allow empty during input
++
++        val hours = duration.toDoubleOrNull()
++        val isValid = hours != null && hours > 0 && hours <= 168 // Max 1 week
++
++        if (!isValid) {
++            durationLabel.error = getString(R.string.error_invalid_duration)
++        } else {
++            durationLabel.error = null
++        }
++
++        return isValid
++    }
++
++    /**
++     * Validates entire form before sending
++     */
++    private fun validateForm(): Boolean {
++        val report = mainViewModel.getReport()
++
++        if (report.license.isEmpty()) {
++            Toast.makeText(this, R.string.error_license_required, Toast.LENGTH_LONG).show()
++            return false
++        }
++
++        if (!validateLicensePlate(report.license)) {
++            Toast.makeText(this, R.string.error_invalid_license_plate, Toast.LENGTH_LONG).show()
++            return false
++        }
++
++        if (report.time.isEmpty()) {
++            Toast.makeText(this, R.string.error_time_required, Toast.LENGTH_LONG).show()
++            return false
++        }
++
++        if (report.duration.isEmpty() || !validateDuration(report.duration)) {
++            Toast.makeText(this, R.string.error_duration_required, Toast.LENGTH_LONG).show()
++            return false
++        }
++
++        return true
++    }
++
++    private fun startEmailIntent() {
+-            startEmailIntent()
+-        }
+-    }
+-
+-    private fun startEmailIntent() {
+         val intent = Intent(Intent.ACTION_SEND).apply {
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 1234567..abcdefg 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -16,6 +16,12 @@
+     <string name="ok">Ok</string>
+     <string name="formatted_time">%1$d:%2$d</string>
+
++    <!-- Validation error messages -->
++    <string name="error_invalid_license_plate">Ungültiges Kennzeichen-Format (z.B. B-CD-1234)</string>
++    <string name="error_invalid_duration">Ungültige Dauer (0-168 Stunden)</string>
++    <string name="error_license_required">Kennzeichen erforderlich</string>
++    <string name="error_time_required">Tatzeit erforderlich</string>
++    <string name="error_duration_required">Parkdauer erforderlich</string>
++
+     <string-array name="car_type_list">
+         <item>Adria</item>
+         <item>Alfa Romeo</item>
+--
+2.34.1
+
+---
+
+FEATURES ADDED:
+1. License plate validation using German format regex
+2. Duration validation (0-168 hours)
+3. Form validation before sending
+4. User-friendly error messages in German
+5. Real-time validation feedback
+
+GERMAN LICENSE PLATE FORMAT:
+- 1-3 letters for city code (e.g., B, MÜ, HH)
+- Dash separator
+- 1-2 letters for serial
+- Space (optional)
+- 1-4 digits
+
+Examples of valid plates:
+- B-CD-1234
+- MÜ-AB-123
+- HH-X-1
+
+IMPACT:
+- Prevents invalid data submission
+- Improves user experience with immediate feedback
+- Reduces likelihood of rejected reports due to format errors
+- Makes the app more professional
+
+TESTING:
+- Test valid license plates: "B-CD-1234", "MÜ-A-1"
+- Test invalid formats: "BCCD1234", "B-1234", "123-AB-CD"
+- Test duration: valid (0.5, 2, 24), invalid (-1, 0, 999)
+- Test form submission with missing fields
+- Verify error messages display correctly

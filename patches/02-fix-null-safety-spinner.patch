@@ -1,0 +1,75 @@
+From: Code Analysis Bot
+Date: 2025-11-18
+Subject: [PATCH] Fix potential NPE in Spinner callbacks
+
+The view parameter in onItemSelected() can be null according to Android
+documentation, but the code casts it without null checking. This patch
+adds proper null safety.
+
+---
+ app/src/main/java/com/github/weg_li_android/MainActivity.kt | 26 ++++++++++++++++------
+ 1 file changed, 19 insertions(+), 7 deletions(-)
+
+diff --git a/app/src/main/java/com/github/weg_li_android/MainActivity.kt b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+index 1234567..abcdefg 100644
+--- a/app/src/main/java/com/github/weg_li_android/MainActivity.kt
++++ b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+@@ -108,14 +108,20 @@ class MainActivity : AppCompatActivity() {
+             carTypeSpinner.adapter = adapter
+         }
+         carTypeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+             override fun onItemSelected(
+                 parent: AdapterView<*>?,
+                 view: View?,
+                 position: Int,
+                 id: Long
+             ) {
+-                mainViewModel.typeSelected((view as AppCompatTextView).text.toString())
++                // Safely get selected item from adapter instead of view
++                // The view parameter can be null in certain scenarios
++                val selectedType = parent?.getItemAtPosition(position)?.toString() ?: ""
++                if (selectedType.isNotEmpty()) {
++                    mainViewModel.typeSelected(selectedType)
++                }
+             }
+
+             override fun onNothingSelected(parent: AdapterView<*>?) {}
+@@ -135,7 +141,13 @@ class MainActivity : AppCompatActivity() {
+                     position: Int,
+                     id: Long
+                 ) {
+-                    mainViewModel.violationSelected((view as AppCompatTextView).text.toString())
++                    // Safely get selected item from adapter instead of view
++                    // The view parameter can be null in certain scenarios
++                    val selectedViolation = parent?.getItemAtPosition(position)?.toString() ?: ""
++                    if (selectedViolation.isNotEmpty()) {
++                        mainViewModel.violationSelected(selectedViolation)
++                    }
+                 }
+             }
+         }
+--
+2.34.1
+
+---
+
+RATIONALE:
+The view parameter in onItemSelected() can be null in the following scenarios:
+1. When the selection is cleared programmatically
+2. During certain configuration changes
+3. When the spinner has no items
+4. When the adapter is being recreated
+
+Getting the selected item from the AdapterView's adapter is more reliable
+and null-safe than casting the view parameter.
+
+IMPACT:
+- Prevents NullPointerException crashes
+- More robust code that handles edge cases
+- No change in functionality for normal use cases
+
+TESTING:
+- Test normal spinner selection
+- Test screen rotation during selection
+- Test programmatic selection changes
+- Verify no crashes in edge cases

@@ -1,0 +1,102 @@
+From: Code Analysis Bot
+Date: 2025-11-18
+Subject: [PATCH] Fix deprecated ViewModelProviders usage
+
+The ViewModelProviders.of() method is deprecated since AndroidX Lifecycle 2.2.0
+and will be removed in future versions. This patch migrates to the recommended
+ViewModelProvider API.
+
+---
+ app/src/main/java/com/github/weg_li_android/MainActivity.kt | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/app/src/main/java/com/github/weg_li_android/MainActivity.kt b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+index 1234567..abcdefg 100644
+--- a/app/src/main/java/com/github/weg_li_android/MainActivity.kt
++++ b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
+ import androidx.appcompat.widget.AppCompatTextView
+ import androidx.core.widget.addTextChangedListener
+-import androidx.lifecycle.ViewModelProviders
++import androidx.lifecycle.ViewModelProvider
+ import com.github.weg_li_android.data.api.ApiHelper
+ import com.github.weg_li_android.data.api.ApiServiceImpl
+ import com.github.weg_li_android.ui.base.ViewModelFactory
+@@ -93,9 +93,9 @@ class MainActivity : AppCompatActivity() {
+     }
+
+     private fun setupViewModel() {
+-        mainViewModel = ViewModelProviders.of(
++        mainViewModel = ViewModelProvider(
+             this,
+             ViewModelFactory(ApiHelper(ApiServiceImpl()))
+-        ).get(MainViewModel::class.java)
++        )[MainViewModel::class.java]
+     }
+
+--
+2.34.1
+
+---
+
+ALTERNATIVE SOLUTION (Better):
+Use the 'by viewModels()' delegate for cleaner code:
+
+diff --git a/app/src/main/java/com/github/weg_li_android/MainActivity.kt b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+index 1234567..abcdefg 100644
+--- a/app/src/main/java/com/github/weg_li_android/MainActivity.kt
++++ b/app/src/main/java/com/github/weg_li_android/MainActivity.kt
+@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
+ import androidx.appcompat.widget.AppCompatTextView
+ import androidx.core.widget.addTextChangedListener
+-import androidx.lifecycle.ViewModelProviders
++import androidx.activity.viewModels
+ import com.github.weg_li_android.data.api.ApiHelper
+ import com.github.weg_li_android.data.api.ApiServiceImpl
+ import com.github.weg_li_android.ui.base.ViewModelFactory
+@@ -20,7 +20,9 @@ import java.util.*
+
+ class MainActivity : AppCompatActivity() {
+
+-    private lateinit var mainViewModel: MainViewModel
++    private val mainViewModel: MainViewModel by viewModels {
++        ViewModelFactory(ApiHelper(ApiServiceImpl()))
++    }
+
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+@@ -92,11 +94,6 @@ class MainActivity : AppCompatActivity() {
+         timePickerDialog.show()
+     }
+
+-    private fun setupViewModel() {
+-        mainViewModel = ViewModelProviders.of(
+-            this,
+-            ViewModelFactory(ApiHelper(ApiServiceImpl()))
+-        ).get(MainViewModel::class.java)
+-    }
++    // setupViewModel() method no longer needed - viewModels delegate handles initialization
+
+     private fun setupCarTypeSpinner() {
+
+AND remove the setupViewModel() call from onCreate():
+
+@@ -26,7 +26,6 @@ class MainActivity : AppCompatActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         setContentView(R.layout.activity_main)
+-        setupViewModel()
+
+         setupCarTypeSpinner()
+
+---
+
+IMPACT:
+- Fixes deprecation warning
+- Code will continue to work with future AndroidX library updates
+- Alternative solution is cleaner and more idiomatic Kotlin
+
+TESTING:
+- Verify app compiles without warnings
+- Test ViewModel initialization
+- Test configuration changes (screen rotation) - ViewModel should survive

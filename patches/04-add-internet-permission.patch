@@ -1,0 +1,56 @@
+From: Code Analysis Bot
+Date: 2025-11-18
+Subject: [PATCH] Add INTERNET permission for future API integration
+
+While the current implementation uses email intents (which don't require
+INTERNET permission), the codebase includes networking libraries and has
+TODO markers for API integration. This patch adds the permission proactively.
+
+---
+ app/src/main/AndroidManifest.xml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 1234567..abcdefg 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -2,6 +2,9 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     package="com.github.weg_li_android">
+
++    <!-- Required for future API integration (ApiServiceImpl) -->
++    <uses-permission android:name="android.permission.INTERNET" />
++
+     <application
+         android:name=".MainApplication"
+         android:allowBackup="true"
+--
+2.34.1
+
+---
+
+RATIONALE:
+The app includes:
+- Rx2AndroidNetworking library
+- ApiServiceImpl with TODO for network calls
+- Repository with sendEmail() method marked for implementation
+
+When API integration is implemented, INTERNET permission will be required.
+Adding it now prevents future runtime permission errors.
+
+Note: INTERNET permission is not dangerous (no user prompt required) and
+is granted automatically at install time.
+
+IMPACT:
+- Enables future API implementation without manifest changes
+- No user-facing changes (INTERNET is normal permission)
+- Prevents "SecurityException: Permission denied" when API is implemented
+
+RELATED TODO ITEMS:
+- ApiServiceImpl.kt:7 - "send via Rx2AndroidNetwork.post()"
+- Repository.kt:8 - "send email to internal email app"
+
+TESTING:
+- Verify app installs normally
+- Check no permission dialogs appear (INTERNET is normal permission)
+- Confirm manifest merges correctly
